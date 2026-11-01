@@ -17,7 +17,9 @@ class KnowledgeDocument(Base):
     version: Mapped[str] = mapped_column(String(50))
     source_uri: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="active")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class KnowledgeChunk(Base):
@@ -25,7 +27,9 @@ class KnowledgeChunk(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     record_id: Mapped[str] = mapped_column(String(100), unique=True, index=True)
-    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("knowledge_document.id"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("knowledge_document.id"), index=True
+    )
     content: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
     category: Mapped[str | None] = mapped_column(String(100))
