@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: str = ""
-    lead_email_to: str = "info@moinsystemsai.com"
+    lead_email_to: str = ""
 
 
 settings = Settings()
