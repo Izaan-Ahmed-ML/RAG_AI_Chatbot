@@ -1,0 +1,48 @@
+[project]
+name = "moinsystems-ai-chatbot"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Izaan Ahmed", email = "izaan.ahmed.ml@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.16.5",
+    "anthropic>=0.125.0",
+    "fastapi>=0.128.8",
+    "openai>=2.48.0",
+    "pgvector>=0.4.2",
+    "psycopg[binary]>=3.2.13",
+    "pydantic-settings>=2.11.0",
+    "pydantic[email]>=2.13.5",
+    "sqlalchemy>=2.0.55",
+    "uvicorn>=0.39.0",
+]
+
+[project.scripts]
+moinsystems-ai-chatbot = "moinsystems_ai_chatbot:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=8.4.2",
+    "ruff>=0.17.3",
+]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["F", "I", "UP", "B"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/db/models/__init__.py" = ["F401"]
