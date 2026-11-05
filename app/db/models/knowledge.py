@@ -7,6 +7,11 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from typing import Any
+
+from sqlalchemy import DateTime, ForeignKey, String, Text, func, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+
 
 
 class KnowledgeDocument(Base):
@@ -27,6 +32,13 @@ class KnowledgeChunk(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     record_id: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    meta: Mapped[dict[str, Any]] = mapped_column(
+        "metadata",
+        JSONB,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("knowledge_document.id"), index=True
     )

@@ -219,3 +219,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .vscode/
+
+#dataset_files
+data/*.xlsx
+data/*.json
+data/*.jsonl
