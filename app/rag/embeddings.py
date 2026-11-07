@@ -1,23 +1,24 @@
 import os
-from openai import OpenAI
 from dotenv import load_dotenv
+from google import genai
 
-# Automatically load key-value pairs from .env into os.environ
 load_dotenv()
 
-client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=os.getenv("OPENROUTER_API_KEY"),
-    default_headers={
-        "HTTP-Referer": "https://github.com/your-repo",
-        "X-OpenRouter-Title": "RAG Pipeline"
-    }
-)
+def generate_embedding(text: str, model: str = None) -> list[float]:
+    """
+    Generates a vector embedding using Google's native GenAI SDK.
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY environment variable is missing.")
 
-def generate_embedding(text: str, model: str = "openai/text-embedding-3-small") -> list[float]:
+    client = genai.Client(api_key=api_key)
     safe_text = text if text and text.strip() else "empty"
-    response = client.embeddings.create(
-        model=model,
-        input=safe_text
+    
+    target_model = model or os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
+
+    response = client.models.embed_content(
+        model=target_model,
+        contents=safe_text
     )
-    return response.data[0].embedding
+    return response.embeddings[0].values

@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.dialects.postgresql import insert
-
+from dotenv import load_dotenv
 # Absolute imports based on your root 'app' package
 from app.db.base import Base
 from app.db.models.knowledge import KnowledgeDocument, KnowledgeChunk
@@ -40,8 +40,8 @@ def load_settings() -> Settings:
         
     return Settings(
         database_url=db_url,
-        dataset_path=os.getenv("DATASET_PATH", "data/dataset.jsonl"),
-        embedding_model=os.getenv("EMBEDDING_MODEL", "text-embedding-3-small"),
+        dataset_path=os.getenv("DATASET_PATH", "data\RAG_Knowledge.json"),
+        embedding_model=os.getenv("EMBEDDING_MODEL","gemini-embedding-001"),
         dataset_version=os.getenv("DATASET_VERSION", "1.0.0"),
         source_name=os.getenv("DATASET_SOURCE_NAME", "chatbot_rag_dataset")
     )
