@@ -1,37 +1,43 @@
 import os
-import time
-from google import genai
-from google.genai.errors import ServerError
 from dotenv import load_dotenv
+from app.rag.LLm_providers.provider import (
+    BaseLLMProvider,
+    GoogleGenAIProvider,
+    OpenAIProvider,
+    ClaudeProvider,
+    OpenRouterProvider
+)
+
+from typing import AsyncGenerator
+
 
 load_dotenv()
 
+def get_llm_provider() -> BaseLLMProvider:
+    provider_name = os.getenv("LLM_PROVIDER", "google").lower()
+    
+    if provider_name in ["google", "gemini"]:
+        return GoogleGenAIProvider(model_name=os.getenv("LLM_MODEL", "gemini-flash-lite-latest"))
+    elif provider_name == "openai":
+        return OpenAIProvider(model_name=os.getenv("LLM_MODEL", "gpt-4o-mini"))
+    elif provider_name in ["claude", "anthropic"]:
+        return ClaudeProvider(model_name=os.getenv("LLM_MODEL", "claude-3-5-sonnet-latest"))
+    elif provider_name == "openrouter":
+        return OpenRouterProvider(model_name=os.getenv("LLM_MODEL", "openai/gpt-4o-mini"))
+    else:
+        raise ValueError(f"Unsupported LLM provider: '{provider_name}'")
+
 def generate_answer(prompt: str) -> str:
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY environment variable is missing.")
+    provider = get_llm_provider()
+    
+    # Print out which provider is handling the request
+    print(f"\n[⚡ LLM Provider Used: {type(provider).__name__} | Model: {provider.model_name}]")
+    
+    return provider.generate(prompt)
 
-    system_instruction = "You are a helpful, professional AI assistant for MoinSystems AI. Answer the user's question accurately using ONLY the provided knowledge chunks."
-    client = genai.Client(api_key=api_key)
-
-    max_retries = 3
-    delay = 2  # initial delay in seconds
-
-    for attempt in range(max_retries):
-        try:
-            response = client.models.generate_content(
-                model="gemini-flash-lite-latest",
-                contents=prompt,
-                config={
-                    "system_instruction": system_instruction,
-                    "temperature": 0.2
-                }
-            )
-            return response.text
-        except ServerError as e:
-            if e.code == 503 and attempt < max_retries - 1:
-                print(f"[!] Model experiencing high demand (503). Retrying in {delay} seconds... (Attempt {attempt + 1}/{max_retries})")
-                time.sleep(delay)
-                delay *= 2  # Exponential backoff
-            else:
-                raise e
+async def generate_answer_stream(prompt: str):
+    provider = get_llm_provider()
+    # Calls the unified generator implementation across any provider chosen
+    for chunk in provider.generate_stream(prompt):
+        if chunk:
+            yield chunk

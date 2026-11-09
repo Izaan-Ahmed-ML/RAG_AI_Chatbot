@@ -1,13 +1,14 @@
 import os
 import psycopg
 from dotenv import load_dotenv
+from typing import Optional, List, Dict, Any
 
 load_dotenv()
 
 from app.rag.embeddings import generate_embedding
 
 class MoinSystemsRetriever:
-    def __init__(self, top_k: int = 3, threshold: float = 0.65):
+    def __init__(self, top_k: int = 3, threshold: float = 0.60):
         self.top_k = top_k
         self.threshold = threshold
         
@@ -22,7 +23,7 @@ class MoinSystemsRetriever:
 
     
 
-    def retrieve(self, query_text: str):
+    def retrieve(self, query_text: str, category_filter: Optional[str] = None):
         # 1. Generate query embedding
         query_vector = generate_embedding(query_text)
         vector_str = str(query_vector)
@@ -38,11 +39,23 @@ class MoinSystemsRetriever:
                         content, 
                         1 - (embedding <=> %s::vector) AS similarity_score
                     FROM knowledge_chunk
+                """
+                params = [vector_str]
+
+                # Dynamically apply category filter if provided
+                if category_filter:
+                    sql += " WHERE category = %s"
+                    params.append(category_filter)
+
+                sql += """
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s;
                 """
-                # Notice we pass vector_str twice for the SELECT/ORDER clauses, and top_k for LIMIT
-                cur.execute(sql, (vector_str, vector_str, self.top_k))
+                # Extend params to include the second vector_str and top_k
+                params.extend([vector_str, self.top_k])
+
+                # Pass the dynamic params list instead of a hardcoded tuple
+                cur.execute(sql, params)
                 rows = cur.fetchall()
 
         # 3. Process and apply relevance threshold filtering

@@ -24,7 +24,7 @@ def run_day3_evaluation():
 
     for idx, query in enumerate(test_queries, 1):
         print(f"\n[Test Case {idx}] Query: '{query}'")
-        
+            
         # 2. Retrieve chunks using your retrieve() method
         chunks = retriever.retrieve(query)
         print(f"-> Retriever found {len(chunks)} chunks passing threshold:")
