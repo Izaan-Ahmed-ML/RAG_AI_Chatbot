@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
+from datetime import datetime
+from uuid import UUID
 
 
 class ChatMessage(BaseModel):
@@ -15,6 +17,11 @@ class ChatMessage(BaseModel):
     )
 
 class ChatRequest(BaseModel):
+    session_token: Optional[str] = Field(
+        None,
+        description="The active session token for database message persistence",
+        examples=["a3f8c9..."]
+    )
     message: str = Field(
         ...,
         min_length=1,
@@ -26,10 +33,10 @@ class ChatRequest(BaseModel):
         description="Sliding-window prior turn history for conversational continuity",
     )
     category: Optional[str] = Field(
-    default=None,
-    description="Optional category filter to narrow down RAG document retrieval",
-    json_schema_extra={"example": None},
-)
+        default=None,
+        example=None,
+        description="Optional category filter to narrow down RAG document retrieval",
+    )
 
 class ChatResponse(BaseModel):
     answer: str = Field(
@@ -47,3 +54,38 @@ class ChatResponse(BaseModel):
         description="The updated session lead qualification state (e.g., anonymous_visitor, engaged_visitor, qualified_lead)",
         examples=["engaged_visitor"],
     )
+
+class ChatSessionCreate(BaseModel):
+    source_page: Optional[str] = Field(
+        default=None,
+        max_length=500,
+        description="The source page URL or identifier where the session was initiated",
+        examples=["/pricing"]
+    )
+
+class ChatSessionResponse(BaseModel):
+    id: UUID = Field(
+        ...,
+        description="Unique database identifier for the chat session"
+    )
+    session_token: str = Field(
+        ...,
+        description="Server-controlled secure session token used by the client for subsequent turns",
+        examples=["a3f8c9..."]
+    )
+    started_at: datetime = Field(
+        ...,
+        description="Timestamp when the session was created"
+    )
+    last_activity_at: datetime = Field(
+        ...,
+        description="Timestamp of the most recent activity in this session"
+    )
+    status: str = Field(
+        ...,
+        description="Current status of the session (e.g., active, closed)",
+        examples=["active"]
+    )
+
+    class Config:
+        from_attributes = True

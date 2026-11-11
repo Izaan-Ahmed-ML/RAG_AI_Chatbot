@@ -8,7 +8,7 @@ load_dotenv()
 from app.rag.embeddings import generate_embedding
 
 class MoinSystemsRetriever:
-    def __init__(self, top_k: int = 3, threshold: float = 0.60):
+    def __init__(self, top_k: int = 3, threshold: float = 0.30):
         self.top_k = top_k
         self.threshold = threshold
         

@@ -29,7 +29,7 @@ class ChatMessage(Base):
     session_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("chat_session.id"), index=True
     )
-    role: Mapped[str] = mapped_column(String(20))
+    sender: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
     intent: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(

@@ -1,5 +1,6 @@
 import os
 from dotenv import load_dotenv
+load_dotenv(override=True)
 from app.rag.LLm_providers.provider import (
     BaseLLMProvider,
     GoogleGenAIProvider,

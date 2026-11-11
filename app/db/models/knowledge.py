@@ -43,7 +43,7 @@ class KnowledgeChunk(Base):
         ForeignKey("knowledge_document.id"), index=True
     )
     content: Mapped[str] = mapped_column(Text)
-    embedding: Mapped[list[float]] = mapped_column(Vector(768))
+    embedding: Mapped[list[float]] = mapped_column(Vector(3072))
     category: Mapped[str | None] = mapped_column(String(100))
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     intents: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
