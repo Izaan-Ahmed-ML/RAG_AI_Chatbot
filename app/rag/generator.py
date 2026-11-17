@@ -36,11 +36,12 @@ def format_chat_history(chat_history: list[dict], max_messages: int = 6) -> str:
 
 
 def generate_prompt(
-    user_query: str, 
-    retrieved_chunks: list[dict], 
+    user_query: str,
+    retrieved_chunks: list[dict],
     chat_history: list[dict] = None,
-    intent: str = "general_inquiry",
-    lead_state: str = "new_visitor"
+    intent: str = "general_injury",
+    lead_state: str = "new_visitor",
+    email_error: str = None  # <--- Add this parameter here
 ) -> str:
     prompt = f"{SYSTEM_RULES_PROMPT}\n\n"
 
@@ -79,5 +80,12 @@ def generate_prompt(
         prompt += "No relevant information was found in the knowledge base. State clearly that you don't have details on this specific topic and offer to put them in touch with a team member."
     else:
         prompt += "Answer the query using ONLY the Knowledge Base Context, Session State, and Chat History above. Follow all system rules."
+    # If the database validation caught an invalid email, force the LLM to address it
+    if email_error:
+        prompt += f"\n\n### CRITICAL VALIDATION ERROR:\n"
+        prompt += f"- The user provided an invalid email address. Reason: {email_error}\n"
+        prompt += f"- You MUST explicitly inform the user that their email format is invalid and politely ask them to provide a correct, working email address.\n"
+
+    return prompt    
     
     return prompt

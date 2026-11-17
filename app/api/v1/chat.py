@@ -17,6 +17,10 @@ from sqlalchemy.future import select
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.leads.missing_state import LeadStateMachine
+from app.leads.manager import extract_lead_candidates, process_lead_input
+from app.email.email_adapter import send_lead_notification_email
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from app.core.limiter import limiter
 
 # router = APIRouter()
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -28,7 +32,9 @@ retriever = MoinSystemsRetriever()
     status_code=status.HTTP_200_OK,
     summary="Process a chat message through the RAG pipeline"
 )
+@limiter.limit("3/minute")
 async def handle_chat_message(
+    request: Request,  # <--- Add this argument here
     payload: ChatRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -45,13 +51,13 @@ async def handle_chat_message(
             )
             chat_session = result.scalars().first()
             
-            # If the session token doesn't exist in the database, raise an explicit error
             if not chat_session:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"Session token '{payload.session_token}' not found. Please create a valid session first."
                 )
             
+            # ✅ CORRECT: Assign session_id properly from the database object
             session_id = chat_session.id
             
             # Save current user message
@@ -64,7 +70,24 @@ async def handle_chat_message(
             db.add(user_msg)
             await db.commit()
 
-            # FETCH PERSISTED HISTORY FROM DATABASE
+            # ✅ Lead extraction & email notification logic now runs safely with a valid session_id
+            extracted_data = extract_lead_candidates(raw_query)
+
+            print(f"🐞 [DEBUG] Extracted Data Keys: {extracted_data}")
+            if extracted_data.get("email") or extracted_data.get("contact_number") or extracted_data.get("full_name"):
+                validation = process_lead_input(session_token=str(session_id), raw_extracted_data=extracted_data)
+                print(f"🐞 [DEBUG] Validation Result: {validation}")
+                if validation["is_valid"] and validation.get("lead"):
+                    # 1. Update/Save lead fields into PostgreSQL via state machine
+
+                    await LeadStateMachine.update_lead(str(session_id), validation["lead"], db)
+                    print(f"🐞 [DEBUG] Updated Lead: {validation['lead']}")
+                    
+                    # 2. Trigger email notification immediately once valid contact info is received
+                    lead_dict = validation["lead"].dict() if hasattr(validation["lead"], "dict") else dict(validation["lead"])
+                    send_lead_notification_email(lead_dict)
+
+            # Fetch history from DB
             history_query = await db.execute(
                 select(ChatMessageModel)
                 .where(ChatMessageModel.session_id == session_id)
@@ -72,7 +95,6 @@ async def handle_chat_message(
             )
             db_messages = history_query.scalars().all()
 
-            # Format them into dicts for the RAG pipeline (excluding current user message)
             history_dicts = [
                 {"sender": msg.sender, "content": msg.content} 
                 for msg in db_messages[:-1] 
@@ -85,13 +107,15 @@ async def handle_chat_message(
 
         # Fetch missing fields from the database state machine
         missing_fields = await LeadStateMachine.get_missing_fields(str(session_id), db)
-
+        print(f"🐞 [DEBUG] Session ID: {session_id}")
+        print(f"🐞 [DEBUG] Missing Fields: {missing_fields}")
+        print(f"🐞 [DEBUG] Current Lead State: {lead_state}")
         # # 3. Standalone Query Contextualization
         search_query = contextualize_query(raw_query, history_dicts)
-
+        
         # # 4. Knowledge Base Retrieval
         retrieved_chunks = retriever.retrieve(search_query, category_filter=payload.category)
-        
+            
 
         # # 5. Prompt Assembly & Fallback Handling
         prompt = generate_prompt(
@@ -146,7 +170,9 @@ async def handle_chat_message(
     "/messages/stream",
     summary="Stream chat responses token-by-token via SSE",
 )
+@limiter.limit("3/minute")
 async def handle_chat_message_stream(
+    request: Request,  # <--- Add this argument here too
     payload: ChatRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -169,6 +195,7 @@ async def handle_chat_message_stream(
                     detail=f"Session token '{payload.session_token}' not found. Please create a valid session first."
                 )
             
+            # ✅ CORRECT: Assign session_id properly from the database object
             session_id = chat_session.id
             
             # Save current user message
@@ -178,10 +205,72 @@ async def handle_chat_message_stream(
                 content=raw_query,
                 intent=None
             )
+            print(f"🐞 [DEBUG] Saving User Message: {raw_query} for Session ID: {session_id}")
             db.add(user_msg)
             await db.commit()
 
-            # Fetch history from DB
+            # ✅ Lead extraction & email notification logic now runs safely with a valid session_id
+            extracted_data = extract_lead_candidates(raw_query)
+            print(f"🐞 [DEBUG] Extracted Data Keys: {extracted_data}")
+            # Check if user typed an email-like string that the regex rejected
+            
+            invalid_email_detected = None
+            if "@" in raw_query and not extracted_data["email"]:
+                # Grab the token containing '@' to reference it
+                words = raw_query.split()
+                for word in words:
+                    if "@" in word:
+                        invalid_email_detected = word.strip(".,!?")
+                        break
+                        
+                # 🔥 ADD THIS LINE: Pass the invalid email into extracted_data so Pydantic catches it!
+                if invalid_email_detected:
+                    extracted_data["email"] = invalid_email_detected
+
+            # Capture any validation error messages returned by your rules/Pydantic models
+            validation_error_message = None
+            
+            try:
+                if any(extracted_data.values()):
+                    # 1. Save partial fields and capture the returned LeadSubmission ORM object
+                    lead_record = await LeadStateMachine.update_lead(session_id, extracted_data, db)
+                    
+                    print(f"🐞 [DEBUG] Lead Record After Update: {lead_record}")
+                    
+                    # 2. Validate against the merged database record
+                    if lead_record:
+                        combined_data = {
+                            "full_name": lead_record.full_name,
+                            "email": lead_record.email,
+                            "contact_number": lead_record.contact_number
+                        }
+                        
+                        validation = process_lead_input(session_token=str(session_id), raw_extracted_data=combined_data)
+                        print(f"🐞 [DEBUG] Lead Validation Result: {validation}")
+                        
+                        if not validation.get("is_valid"):
+                            validation_error_message = validation.get("error") or validation.get("message")
+                            
+                        if validation["is_valid"] and validation.get("lead"):
+                            lead_obj = validation["lead"]
+                            
+                            # 🔥 Only send the notification email when the lead is 100% complete
+                            if lead_obj.full_name and lead_obj.email and lead_obj.contact_number:
+                                lead_dict = lead_obj.model_dump() if hasattr(lead_obj, "model_dump") else dict(lead_obj)
+                                send_lead_notification_email(lead_dict)
+                                print("✅ Complete lead captured and notification email sent!")
+                            else:
+                                print("⏳ Lead is partial (missing required fields). Skipping notification email.")
+
+            except Exception as e:
+                import traceback
+                print(f"🔥 FULL TRACEBACK ERROR: {traceback.format_exc()}")
+                await db.rollback()
+                raise e
+
+
+            print(f"🐞 [DEBUG] Invalid Email Detected: {invalid_email_detected}")
+            # Fetch history from DB     
             history_query = await db.execute(
                 select(ChatMessageModel)
                 .where(ChatMessageModel.session_id == session_id)
@@ -210,17 +299,26 @@ async def handle_chat_message_stream(
 
         # Append the warning to the search query so the LLM sees it
         search_query = contextualize_query(raw_query, history_dicts)
+
+    # 👇 ADD THESE DEBUG PRINTS HERE:
+        print(f"DEBUG [Step 1] -> raw_query: {raw_query}")
+        print(f"DEBUG [Step 1] -> search_query (contextualized): {search_query}")
+        print(f"DEBUG [Step 1] -> intent: {intent}, lead_state: {lead_state}")
+        print(f"DEBUG [Step 1] -> missing_fields: {missing_fields}")
+
         retrieved_chunks = retriever.retrieve(
             search_query, category_filter=category_filter
         )
 
         # 4. Prompt Assembly
+        # # 4. Prompt Assembly
         prompt = generate_prompt(
             user_query=search_query,
             retrieved_chunks=retrieved_chunks,
             chat_history=history_dicts,
             intent=intent,
             lead_state=lead_state,
+            email_error=validation_error_message  # <--- Pass the validation error here!
         )
 
         # 5. SSE Generator Stream with full state alignment

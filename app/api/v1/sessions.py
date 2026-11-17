@@ -6,13 +6,14 @@ from app.db.models.chat import ChatSession
 from app.schemas.chat import ChatSessionCreate, ChatSessionResponse
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
-router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
 @router.post("/", response_model=ChatSessionResponse, status_code=status.HTTP_201_CREATED)
 async def create_chat_session(
     payload: ChatSessionCreate = ChatSessionCreate(),
     db: AsyncSession = Depends(get_db)
 ):
+    print("🔥 BACKEND HIT: POST /api/v1/sessions/ received a request!")
+    
     """
     Creates and initializes a new chat session with a server-controlled session token.
     """

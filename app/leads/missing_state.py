@@ -33,15 +33,55 @@ class LeadStateMachine:
         if not missing_fields:
             return None
 
-        if "full_name" in missing_fields and "email" in missing_fields and "contact_number" in missing_fields:
-            return "To help us get you an accurate quote, could you please share your name, email address, and phone number?"
-        elif "email" in missing_fields and "contact_number" in missing_fields:
-            return "Thanks! Could you also provide your email and contact phone number so our team can follow up?"
-        elif "email" in missing_fields:
-            return "Could you share your best contact email address?"
-        elif "contact_number" in missing_fields:
-            return "What is the best phone number to reach you at?"
-        elif "full_name" in missing_fields:
-            return "May I have your name so we know who we're speaking with?"
+        # Clean, natural dynamic prompt for whatever is missing
+        if len(missing_fields) == 1:
+            field_name = missing_fields[0].replace("_", " ")
+            return f"Could you please share your {field_name} so we can finalize your request?"
+        
+        formatted_fields = ", ".join([f.replace("_", " ") for f in missing_fields])
+        return f"To assist you further, please provide your {formatted_fields}."
 
-        return f"To assist you further, please provide: {', '.join(missing_fields)}."
+    @staticmethod
+    async def update_lead(session_id: str, lead_data, db: AsyncSession):
+        """Upserts or updates lead submission details, preserving existing values."""
+        
+        def get_val(data, key):
+            if isinstance(data, dict):
+                return data.get(key)
+            return getattr(data, key, None)
+        
+        print(f"🐞 [DEBUG] Updating Lead for Session ID: {session_id} with Data: {lead_data}")
+        # 1. Check if a lead submission already exists for this session
+        result = await db.execute(
+            select(LeadSubmission).where(LeadSubmission.session_id == session_id)
+        )
+        print(f"🐞 [DEBUG] Debug result from update lead: {result}")
+        lead = result.scalars().first()
+
+        # Extract incoming values
+        fn = get_val(lead_data, "full_name")
+        em = get_val(lead_data, "email")
+        cn = get_val(lead_data, "contact_number")
+
+        if not lead:
+            # Provide empty string fallbacks for NOT NULL database columns
+            lead = LeadSubmission(
+                session_id=session_id,
+                full_name=fn or "",
+                email=em or "",
+                contact_number=cn or ""
+            )
+            print(f"🐞 [DEBUG] new lead output: {lead}")
+            db.add(lead)
+        else:
+            # Only update fields if new non-null values were provided
+            if fn:
+                lead.full_name = fn
+            if em:
+                lead.email = em
+            if cn:
+                lead.contact_number = cn
+        print("🐞 [DEBUG] Committing lead update to the database.")
+        await db.commit()
+        await db.refresh(lead)
+        return lead

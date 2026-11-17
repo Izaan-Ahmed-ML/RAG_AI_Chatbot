@@ -9,13 +9,15 @@ from app.db.base import Base
 
 class LeadSubmission(Base):
     __tablename__ = "lead_submission"
-
+    print("checkpoint: 3")
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     session_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("chat_session.id"), index=True
     )
+    print("checkpoint: 4")
     full_name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(320))
+    print("checkpoint: 5")
     contact_number: Mapped[str | None] = mapped_column(String(50))
     company_name: Mapped[str | None] = mapped_column(String(200))
     project_summary: Mapped[str | None] = mapped_column(Text)

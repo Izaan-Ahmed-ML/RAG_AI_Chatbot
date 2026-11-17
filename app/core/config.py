@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
+from typing import List
+from pydantic import computed_field
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -27,6 +28,12 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     lead_email_to: str = ""
+    
 
+    # Automatically splits the allowed_origins string into a list for CORS middleware
+    @computed_field
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
 
 settings = Settings()

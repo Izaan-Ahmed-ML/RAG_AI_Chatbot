@@ -1,12 +1,13 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.db.session import get_db
 from app.db.models.chat import ChatSession
-from app.db.models.lead import LeadSubmission  # Adjust model import name as needed
+from app.db.models.lead import LeadSubmission
 from app.schemas.leads import LeadCaptureRequest, LeadCaptureResponse
+from app.core.limiter import limiter  # 1. Import your limiter
 
 router = APIRouter(prefix="/lead-capture", tags=["Lead Capture"])
 
@@ -16,7 +17,9 @@ router = APIRouter(prefix="/lead-capture", tags=["Lead Capture"])
     status_code=status.HTTP_201_CREATED,
     summary="Capture visitor details and register lead"
 )
+@limiter.limit("5/minute")  # 2. Add rate limit rule (e.g., 5 requests per minute per IP)
 async def capture_lead(
+    request: Request,        # 3. Add 'request: Request' so the limiter can read the client IP
     payload: LeadCaptureRequest,
     db: AsyncSession = Depends(get_db)
 ):
