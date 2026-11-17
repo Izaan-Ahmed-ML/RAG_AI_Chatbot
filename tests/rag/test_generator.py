@@ -1,4 +1,4 @@
-test_rag_evaluation.py# scripts/test_generator.py
+
 
 from app.rag.retriever import MoinSystemsRetriever
 from app.rag.generator import generate_prompt

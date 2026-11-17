@@ -14,11 +14,12 @@ BASE_URL = os.getenv("TEST_BASE_URL", "http://127.0.0.1:8000/api/v1")
     "test_file",
     [
         "tests/api/test_health.py",
-        "tests/api/test_email_retry.py",
-        "tests/api/test_task_6_10.py",
+        "tests/api/test_CORS_Rate_limit.py",
         "tests/rag/test_retriever.py",
         "tests/rag/test_generator.py",
-        "tests/rag/test_Day3.py",
+        "tests/rag/lead_capture.py",
+        "tests/test_email.py",
+        "test_rag_evaluation.py"
     ],
 )
 def test_existing_suites(test_file):
