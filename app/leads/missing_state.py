@@ -50,12 +50,12 @@ class LeadStateMachine:
                 return data.get(key)
             return getattr(data, key, None)
         
-        print(f"🐞 [DEBUG] Updating Lead for Session ID: {session_id} with Data: {lead_data}")
+        
         # 1. Check if a lead submission already exists for this session
         result = await db.execute(
             select(LeadSubmission).where(LeadSubmission.session_id == session_id)
         )
-        print(f"🐞 [DEBUG] Debug result from update lead: {result}")
+        
         lead = result.scalars().first()
 
         # Extract incoming values
@@ -71,7 +71,7 @@ class LeadStateMachine:
                 email=em or "",
                 contact_number=cn or ""
             )
-            print(f"🐞 [DEBUG] new lead output: {lead}")
+            
             db.add(lead)
         else:
             # Only update fields if new non-null values were provided
@@ -81,7 +81,7 @@ class LeadStateMachine:
                 lead.email = em
             if cn:
                 lead.contact_number = cn
-        print("🐞 [DEBUG] Committing lead update to the database.")
+        
         await db.commit()
         await db.refresh(lead)
         return lead

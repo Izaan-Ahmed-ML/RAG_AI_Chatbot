@@ -73,15 +73,15 @@ async def handle_chat_message(
             # ✅ Lead extraction & email notification logic now runs safely with a valid session_id
             extracted_data = extract_lead_candidates(raw_query)
 
-            print(f"🐞 [DEBUG] Extracted Data Keys: {extracted_data}")
+            
             if extracted_data.get("email") or extracted_data.get("contact_number") or extracted_data.get("full_name"):
                 validation = process_lead_input(session_token=str(session_id), raw_extracted_data=extracted_data)
-                print(f"🐞 [DEBUG] Validation Result: {validation}")
+                
                 if validation["is_valid"] and validation.get("lead"):
                     # 1. Update/Save lead fields into PostgreSQL via state machine
 
                     await LeadStateMachine.update_lead(str(session_id), validation["lead"], db)
-                    print(f"🐞 [DEBUG] Updated Lead: {validation['lead']}")
+                    
                     
                     # 2. Trigger email notification immediately once valid contact info is received
                     lead_dict = validation["lead"].dict() if hasattr(validation["lead"], "dict") else dict(validation["lead"])
@@ -107,9 +107,9 @@ async def handle_chat_message(
 
         # Fetch missing fields from the database state machine
         missing_fields = await LeadStateMachine.get_missing_fields(str(session_id), db)
-        print(f"🐞 [DEBUG] Session ID: {session_id}")
-        print(f"🐞 [DEBUG] Missing Fields: {missing_fields}")
-        print(f"🐞 [DEBUG] Current Lead State: {lead_state}")
+        
+        
+        
         # # 3. Standalone Query Contextualization
         search_query = contextualize_query(raw_query, history_dicts)
         
@@ -205,13 +205,13 @@ async def handle_chat_message_stream(
                 content=raw_query,
                 intent=None
             )
-            print(f"🐞 [DEBUG] Saving User Message: {raw_query} for Session ID: {session_id}")
+            
             db.add(user_msg)
             await db.commit()
 
             # ✅ Lead extraction & email notification logic now runs safely with a valid session_id
             extracted_data = extract_lead_candidates(raw_query)
-            print(f"🐞 [DEBUG] Extracted Data Keys: {extracted_data}")
+            
             # Check if user typed an email-like string that the regex rejected
             
             invalid_email_detected = None
@@ -235,7 +235,7 @@ async def handle_chat_message_stream(
                     # 1. Save partial fields and capture the returned LeadSubmission ORM object
                     lead_record = await LeadStateMachine.update_lead(session_id, extracted_data, db)
                     
-                    print(f"🐞 [DEBUG] Lead Record After Update: {lead_record}")
+                    
                     
                     # 2. Validate against the merged database record
                     if lead_record:
@@ -245,8 +245,9 @@ async def handle_chat_message_stream(
                             "contact_number": lead_record.contact_number
                         }
                         
+                        
                         validation = process_lead_input(session_token=str(session_id), raw_extracted_data=combined_data)
-                        print(f"🐞 [DEBUG] Lead Validation Result: {validation}")
+                        
                         
                         if not validation.get("is_valid"):
                             validation_error_message = validation.get("error") or validation.get("message")
@@ -258,7 +259,7 @@ async def handle_chat_message_stream(
                             if lead_obj.full_name and lead_obj.email and lead_obj.contact_number:
                                 lead_dict = lead_obj.model_dump() if hasattr(lead_obj, "model_dump") else dict(lead_obj)
                                 send_lead_notification_email(lead_dict)
-                                print("✅ Complete lead captured and notification email sent!")
+                                
                             else:
                                 print("⏳ Lead is partial (missing required fields). Skipping notification email.")
 
@@ -269,7 +270,7 @@ async def handle_chat_message_stream(
                 raise e
 
 
-            print(f"🐞 [DEBUG] Invalid Email Detected: {invalid_email_detected}")
+            
             # Fetch history from DB     
             history_query = await db.execute(
                 select(ChatMessageModel)

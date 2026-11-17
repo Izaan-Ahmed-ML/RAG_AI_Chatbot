@@ -31,7 +31,7 @@ def process_lead_input(session_token: str, raw_extracted_data: dict):
             email=cleaned_data.get("email"),
             contact_number=cleaned_data.get("contact_number")
         )
-        print(f"🐞 [DEBUG] Validated Lead Data: {validated_lead}")
+        
         return {"is_valid": True, "lead": validated_lead, "error": None}
         
     except ValidationError as e:
@@ -44,7 +44,7 @@ def extract_lead_candidates(text: str) -> dict:
     email_match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+|[\w\.-]+@\w+', text)
     phone_match = re.search(r'\+?\d[\d\s-]{7,}\d', text)
     
-    # Simple heuristic to grab a name if "my name is" or "I am" is used
+    # Simple heuristic to grab a name if "my name is" or "I am" is used     
     name_match = re.search(r'(?:my name is|i am|this is)\s+([A-Za-z\s]+?)(?:,|\s+my|\s+and|\s+i|\.|$)', text, re.IGNORECASE)
     
     full_name = name_match.group(1).strip() if name_match else None
