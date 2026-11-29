@@ -1,6 +1,6 @@
 # RAG AI Chatbot
 
-Backend for the MoinSystems AI website chatbot: a FastAPI service with RAG
+Backend for the AI website chatbot: a FastAPI service with RAG
 (PostgreSQL + pgvector), chat sessions, and lead capture with email
 notification. A React + TypeScript widget will consume this API.
 
